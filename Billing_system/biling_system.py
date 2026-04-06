@@ -2,85 +2,78 @@ import streamlit as st
 import random
 import os
 
-st.set_page_config(page_title="Billing Software", layout="wide")
+st.set_page_config(page_title="Billing Software Pro", layout="wide")
 
-# ------------------ CSS (ADVANCED UI + ANIMATIONS) ------------------
+# ------------------ SESSION STATE ------------------
+if "medical_items" not in st.session_state:
+    st.session_state.medical_items = {"Sanitizer": 2, "Mask": 5}
+
+if "grocery_items" not in st.session_state:
+    st.session_state.grocery_items = {"Rice": 10, "Oil": 10}
+
+if "cold_items" not in st.session_state:
+    st.session_state.cold_items = {"Coke": 10, "Sprite": 10}
+
+# ------------------ CSS (PRO UI + ANIMATION) ------------------
 st.markdown("""
 <style>
-
-/* Background */
 body {
     background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
 }
-
-/* Glass Card */
 .main {
     background: rgba(255,255,255,0.08);
-    padding: 20px;
-    border-radius: 20px;
     backdrop-filter: blur(15px);
-    animation: fadeIn 1s ease-in-out;
+    border-radius: 20px;
+    padding: 20px;
 }
 
-/* Title Animation */
+/* TITLE POP ANIMATION */
 .title {
-    text-align: center;
-    font-size: 45px;
-    font-weight: bold;
-    color: white;
-    animation: pop 1.2s ease;
+    text-align:center;
+    font-size:45px;
+    font-weight:bold;
+    color:white;
+    animation: pop 1s ease;
+}
+@keyframes pop {
+    0% {transform: scale(0);}
+    100% {transform: scale(1);}
 }
 
-/* Buttons */
+/* CARD */
+.card {
+    padding:15px;
+    border-radius:15px;
+    background: rgba(255,255,255,0.1);
+    margin-bottom:10px;
+}
+
+/* BUTTON */
 .stButton>button {
-    background: linear-gradient(45deg, #ff416c, #ff4b2b);
-    color: white;
-    border-radius: 10px;
-    transition: 0.3s;
-}
-.stButton>button:hover {
-    transform: scale(1.1);
+    background:#00c9a7;
+    color:white;
+    border-radius:10px;
 }
 
-/* Footer */
+/* FOOTER SLIDE */
 .footer {
     position: fixed;
     bottom: 0;
     width: 100%;
     text-align: center;
     color: white;
-    animation: slideUp 2s ease;
+    font-size: 18px;
+    animation: slide 12s linear infinite;
 }
-
-/* Animations */
-@keyframes fadeIn {
-    from {opacity: 0;}
-    to {opacity: 1;}
+@keyframes slide {
+    0% {transform: translateX(-100%);}
+    100% {transform: translateX(100%);}
 }
-
-@keyframes pop {
-    0% {transform: scale(0.5);}
-    100% {transform: scale(1);}
-}
-
-@keyframes slideUp {
-    from {transform: translateY(100px);}
-    to {transform: translateY(0);}
-}
-
 </style>
 """, unsafe_allow_html=True)
 
-# ------------------ Title ------------------
-st.markdown('<div class="title">🧾 Smart Billing Software</div>', unsafe_allow_html=True)
-
-# ------------------ SESSION STATE ------------------
-if "products" not in st.session_state:
-    st.session_state.products = {
-        "Medical": {"Sanitizer": 2, "Mask": 5},
-        "Grocery": {"Rice": 10, "Oil": 10},
-        "Cold Drinks": {"Coke": 10, "Sprite": 10}
-    }
+# ------------------ TITLE ------------------
+st.markdown('<div class="title">🧾 Billing Software Pro</div>', unsafe_allow_html=True)
 
 # ------------------ CUSTOMER ------------------
 st.subheader("Customer Details")
@@ -93,83 +86,103 @@ with col2:
     phone = st.text_input("Phone")
 
 with col3:
-    bill_no = st.text_input("Bill No", value=str(random.randint(1000, 9999)))
+    bill_no = st.text_input("Bill No", value=str(random.randint(1000,9999)))
 
-# ------------------ PRODUCT MANAGEMENT ------------------
-st.subheader("⚙️ Manage Products")
+# ------------------ FUNCTION TO HANDLE ITEMS ------------------
+def manage_items(title, session_key):
+    st.markdown(f"### {title}")
+    items = st.session_state[session_key]
 
-category = st.selectbox("Select Category", list(st.session_state.products.keys()))
+    # DISPLAY ITEMS
+    for item, price in list(items.items()):
+        col1, col2, col3 = st.columns([3,2,1])
 
+        with col1:
+            new_name = st.text_input(f"{item}", value=item, key=f"name_{item}")
+
+        with col2:
+            new_price = st.number_input("Price", value=price, key=f"price_{item}")
+
+        with col3:
+            if st.button("❌", key=f"del_{item}"):
+                del items[item]
+                st.rerun()
+
+        # EDIT
+        if new_name != item:
+            items[new_name] = items.pop(item)
+
+        items[new_name] = new_price
+
+    # ADD NEW ITEM
+    st.markdown("#### ➕ Add New Item")
+    new_item = st.text_input(f"New {title} Item", key=f"new_{session_key}")
+    new_price = st.number_input("Price", key=f"price_new_{session_key}")
+
+    if st.button(f"Add {title} Item"):
+        if new_item:
+            items[new_item] = new_price
+            st.success(f"{new_item} Added!")
+            st.rerun()
+
+# ------------------ PRODUCTS ------------------
 col1, col2, col3 = st.columns(3)
 
 with col1:
-    new_item = st.text_input("New Item Name")
+    manage_items("Medical", "medical_items")
 
 with col2:
-    price = st.number_input("Price", min_value=1)
+    manage_items("Grocery", "grocery_items")
 
 with col3:
-    if st.button("➕ Add Item"):
-        if new_item:
-            st.session_state.products[category][new_item] = price
-            st.success("Item Added!")
+    manage_items("Cold Drinks", "cold_items")
 
-# Delete
-item_to_delete = st.selectbox("Delete Item", list(st.session_state.products[category].keys()))
-if st.button("❌ Delete Item"):
-    del st.session_state.products[category][item_to_delete]
-    st.warning("Item Deleted")
-
-# ------------------ BILLING ------------------
-st.subheader("🛒 Billing Section")
+# ------------------ QUANTITY ------------------
+st.subheader("Enter Quantity")
 
 quantities = {}
-total = 0
 
-for cat, items in st.session_state.products.items():
-    st.markdown(f"### {cat}")
-    cols = st.columns(3)
-
-    i = 0
-    for item, price in items.items():
-        with cols[i % 3]:
-            qty = st.number_input(f"{item} (₹{price})", min_value=0, key=item)
-            quantities[item] = (qty, price)
-        i += 1
+for category in ["medical_items", "grocery_items", "cold_items"]:
+    for item in st.session_state[category]:
+        quantities[item] = st.number_input(f"{item} Qty", min_value=0)
 
 # ------------------ CALCULATE ------------------
 if st.button("💰 Generate Bill"):
-    bill_text = f"Bill No: {bill_no}\nCustomer: {name}\nPhone: {phone}\n\n"
+    total = 0
+    bill_text = f"Bill No: {bill_no}\n{name}\n{phone}\n\n"
 
-    for item, (qty, price) in quantities.items():
-        if qty > 0:
-            subtotal = qty * price
-            total += subtotal
-            bill_text += f"{item} x{qty} = ₹{subtotal}\n"
+    for category in ["medical_items", "grocery_items", "cold_items"]:
+        for item, price in st.session_state[category].items():
+            qty = quantities[item]
+            if qty > 0:
+                cost = qty * price
+                total += cost
+                bill_text += f"{item} x{qty} = ₹{cost}\n"
 
     tax = total * 0.05
-    final = total + tax
+    grand_total = total + tax
 
     bill_text += f"\nTax: ₹{tax}"
-    bill_text += f"\nTotal: ₹{final}"
+    bill_text += f"\nTotal: ₹{grand_total}"
 
+    st.success("Bill Generated 🎉")
     st.text_area("🧾 Bill", bill_text, height=300)
 
-    # Save
-    if st.button("💾 Save Bill"):
+    # SAVE
+    if st.button("Save Bill"):
         if not os.path.exists("bills"):
             os.makedirs("bills")
 
         with open(f"bills/{bill_no}.txt", "w") as f:
             f.write(bill_text)
 
-        st.success("Bill Saved!")
+        st.success("Saved Successfully!")
 
 # ------------------ SEARCH ------------------
 st.subheader("🔍 Search Bill")
 search = st.text_input("Enter Bill No")
 
-if st.button("Search"):
+if st.button("Search Bill"):
     try:
         with open(f"bills/{search}.txt") as f:
             st.text(f.read())
@@ -177,8 +190,4 @@ if st.button("Search"):
         st.error("Not Found")
 
 # ------------------ FOOTER ------------------
-st.markdown("""
-<div class="footer">
-    Made by Himanshu Shah 🚀
-</div>
-""", unsafe_allow_html=True)
+st.markdown('<div class="footer">✨ Made by Himanshu Shah ✨</div>', unsafe_allow_html=True)
