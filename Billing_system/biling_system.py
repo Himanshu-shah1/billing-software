@@ -1,58 +1,40 @@
 import streamlit as st
 import random
-import os
 
+# ---------------- PAGE CONFIG ----------------
 st.set_page_config(page_title="Billing Software", layout="wide")
 
-# -------------------- CSS (ADVANCED UI + ANIMATION) --------------------
+# ---------------- CUSTOM CSS ----------------
 st.markdown("""
 <style>
-
+/* Background */
 body {
-    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
 }
 
 /* Title Animation */
 .title {
-    text-align: center;
-    font-size: 45px;
+    font-size: 50px;
     font-weight: bold;
+    text-align: center;
     color: white;
-    animation: pop 1s ease;
+    animation: pop 1.2s ease-out;
 }
+
 @keyframes pop {
     0% {transform: scale(0.5); opacity: 0;}
     100% {transform: scale(1); opacity: 1;}
 }
 
-/* Card UI */
+/* Card Style */
 .card {
-    background: rgba(255,255,255,0.08);
-    padding: 20px;
+    background: white;
+    padding: 15px;
     border-radius: 15px;
-    backdrop-filter: blur(10px);
-    color: white;
-    animation: fadeIn 1s ease-in-out;
+    box-shadow: 0px 4px 15px rgba(0,0,0,0.2);
 }
 
-/* Fade animation */
-@keyframes fadeIn {
-    from {opacity: 0;}
-    to {opacity: 1;}
-}
-
-/* Buttons */
-.stButton>button {
-    background: linear-gradient(45deg, #ff416c, #ff4b2b);
-    color: white;
-    border-radius: 10px;
-    transition: 0.3s;
-}
-.stButton>button:hover {
-    transform: scale(1.05);
-}
-
-/* Footer animation */
+/* Footer Animation */
 .footer {
     position: fixed;
     bottom: 0;
@@ -60,128 +42,99 @@ body {
     text-align: center;
     color: white;
     font-size: 18px;
-    animation: slide 8s linear infinite;
-}
-@keyframes slide {
-    from {transform: translateX(-100%);}
-    to {transform: translateX(100%);}
+    animation: slide 10s linear infinite;
 }
 
+@keyframes slide {
+    0% {transform: translateX(-100%);}
+    100% {transform: translateX(100%);}
+}
 </style>
 """, unsafe_allow_html=True)
 
-# -------------------- TITLE --------------------
+# ---------------- TITLE ----------------
 st.markdown('<div class="title">🧾 Billing Software</div>', unsafe_allow_html=True)
 
-# -------------------- SESSION STATE --------------------
+# ---------------- SESSION STATE ----------------
 if "products" not in st.session_state:
     st.session_state.products = {
         "Medical": {"Sanitizer": 2, "Mask": 5},
-        "Grocery": {"Rice": 10, "Oil": 10},
-        "Cold Drinks": {"Coke": 10, "Sprite": 10}
+        "Grocery": {"Rice": 10, "Oil": 12},
+        "Cold Drinks": {"Coke": 20, "Sprite": 18}
     }
 
-# -------------------- CUSTOMER --------------------
-st.markdown("## 👤 Customer Details")
+# ---------------- CUSTOMER DETAILS ----------------
+st.markdown("### 👤 Customer Details")
 
 col1, col2, col3 = st.columns(3)
 with col1:
-    name = st.text_input("Name")
+    name = st.text_input("Customer Name")
 with col2:
-    phone = st.text_input("Phone")
+    phone = st.text_input("Phone Number")
 with col3:
-    bill_no = st.text_input("Bill No", value=str(random.randint(1000,9999)))
+    bill_no = random.randint(1000, 9999)
+    st.text_input("Bill No", value=bill_no, disabled=True)
 
-# -------------------- PRODUCT MANAGEMENT --------------------
-st.markdown("## ⚙️ Manage Products")
+# ---------------- PRODUCT MANAGEMENT ----------------
+st.sidebar.title("⚙️ Manage Products")
 
-category = st.selectbox("Select Category", list(st.session_state.products.keys()))
+category = st.sidebar.selectbox("Select Category", list(st.session_state.products.keys()))
 
-col1, col2, col3 = st.columns(3)
+# Add Product
+st.sidebar.subheader("➕ Add Product")
+new_name = st.sidebar.text_input("Product Name")
+new_price = st.sidebar.number_input("Price", min_value=0)
 
-with col1:
-    new_item = st.text_input("New Item Name")
+if st.sidebar.button("Add Product"):
+    if new_name:
+        st.session_state.products[category][new_name] = new_price
+        st.sidebar.success("Added!")
 
-with col2:
-    price = st.number_input("Price", min_value=1)
+# Delete Product
+st.sidebar.subheader("❌ Delete Product")
+del_item = st.sidebar.selectbox("Select Product", list(st.session_state.products[category].keys()))
 
-with col3:
-    if st.button("➕ Add Item"):
-        if new_item:
-            st.session_state.products[category][new_item] = price
-            st.success("Item Added!")
+if st.sidebar.button("Delete"):
+    del st.session_state.products[category][del_item]
+    st.sidebar.warning("Deleted!")
 
-# Edit/Delete
-item_list = list(st.session_state.products[category].keys())
-selected_item = st.selectbox("Select Item", item_list)
+# ---------------- BILLING UI ----------------
+st.markdown("### 🛒 Products")
 
-col1, col2 = st.columns(2)
-
-with col1:
-    new_price = st.number_input("Edit Price", min_value=1)
-    if st.button("✏️ Update"):
-        st.session_state.products[category][selected_item] = new_price
-        st.success("Updated!")
-
-with col2:
-    if st.button("❌ Delete"):
-        del st.session_state.products[category][selected_item]
-        st.success("Deleted!")
-
-# -------------------- BILLING --------------------
-st.markdown("## 🛒 Create Bill")
-
-quantities = {}
+cart = {}
 
 for cat, items in st.session_state.products.items():
-    st.markdown(f"### {cat}")
-    cols = st.columns(3)
-    i = 0
-    for item, price in items.items():
-        with cols[i % 3]:
-            quantities[item] = st.number_input(f"{item} (₹{price})", min_value=0)
-        i += 1
+    st.markdown(f"#### {cat}")
+    cols = st.columns(len(items))
 
-# -------------------- CALCULATE --------------------
+    for i, (item, price) in enumerate(items.items()):
+        qty = cols[i].number_input(f"{item} (₹{price})", 0, 10, 0)
+        if qty > 0:
+            cart[item] = (qty, price)
+
+# ---------------- TOTAL CALCULATION ----------------
 if st.button("💰 Generate Bill"):
-    total = 0
-    bill_text = f"Bill No: {bill_no}\nCustomer: {name}\nPhone: {phone}\n\n"
 
-    for cat, items in st.session_state.products.items():
-        for item, price in items.items():
-            qty = quantities[item]
-            if qty > 0:
-                cost = qty * price
-                total += cost
-                bill_text += f"{item} x{qty} = ₹{cost}\n"
+    if name == "" or phone == "":
+        st.error("Enter customer details")
+    elif not cart:
+        st.warning("No products selected")
+    else:
+        total = 0
+        st.markdown("### 🧾 Bill Summary")
 
-    tax = total * 0.05
-    final = total + tax
+        for item, (qty, price) in cart.items():
+            cost = qty * price
+            total += cost
+            st.write(f"{item} - {qty} x {price} = ₹{cost}")
 
-    bill_text += f"\nTax: ₹{tax}\nTotal: ₹{final}"
+        tax = round(total * 0.05, 2)
+        grand_total = total + tax
 
-    st.success("Bill Generated ✅")
-    st.text_area("🧾 Bill", bill_text, height=300)
+        st.markdown("---")
+        st.write(f"**Subtotal:** ₹{total}")
+        st.write(f"**Tax (5%):** ₹{tax}")
+        st.write(f"### ✅ Total: ₹{grand_total}")
 
-    if st.button("💾 Save Bill"):
-        if not os.path.exists("bills"):
-            os.makedirs("bills")
-
-        with open(f"bills/{bill_no}.txt", "w") as f:
-            f.write(bill_text)
-
-        st.success("Saved Successfully!")
-
-# -------------------- SEARCH --------------------
-st.markdown("## 🔍 Search Bill")
-search = st.text_input("Enter Bill No")
-
-if st.button("Search"):
-    try:
-        with open(f"bills/{search}.txt") as f:
-            st.text(f.read())
-    except:
-        st.error("Not Found")
-
-# -------------------- FOOTER --------------------
-st.markdown('<div class="footer">✨ Made by Himanshu Shah ✨</div>', unsafe_allow_html=True)
+# ---------------- FOOTER ----------------
+st.markdown('<div class="footer">Made by Himanshu Shah 🚀</div>', unsafe_allow_html=True)
